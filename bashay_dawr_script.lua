@@ -1,441 +1,363 @@
--- bashay dawr script (Mobile Client Utility - Steal a Brainrot)
+-- bashay dawr script (Steal and Run Edition)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Lighting = game:GetService("Lighting")
-local ProximityPromptService = game:GetService("ProximityPromptService")
-local TeleportService = game:GetService("TeleportService")
-local HttpService = game:GetService("HttpService")
-local VirtualUser = game:GetService("VirtualUser")
-local GuiService = game:GetService("GuiService")
+local Camera = workspace.CurrentCamera
 
-local player = Players.LocalPlayer
-local speedPresets = {18, 22, 26}
-local speedIdx = 2
-local currentSpeed = speedPresets[speedIdx]
-local SAFE_JUMP = 68
-local savedBaseCFrame = nil
+local localPlayer = Players.LocalPlayer
 
-if player:WaitForChild("PlayerGui"):FindFirstChild("BashayDawrScript") then
-	player.PlayerGui.BashayDawrScript:Destroy()
+local state = {
+	esp = false,
+	names = false,
+	aimbot = false,
+	antiLag = false,
+	runBoost = false,
+}
+
+-- Steal & Run Tuning
+local aimSmoothness = 0.24
+local maxAimDistance = 110
+local fovRadius = 155
+local teamCheck = true
+local boostSpeed = 24
+local antiLagApplied = false
+
+-- Clean previous GUI
+local playerGui = localPlayer:WaitForChild("PlayerGui")
+if playerGui:FindFirstChild("BashayDawrStealRun") then
+	playerGui.BashayDawrStealRun:Destroy()
 end
 
 local gui = Instance.new("ScreenGui")
-gui.Name = "BashayDawrScript"
+gui.Name = "BashayDawrStealRun"
 gui.ResetOnSpawn = false
-gui.Parent = player.PlayerGui
+gui.Parent = playerGui
 
--- Direction arrow for nearest player
-local arrow = Instance.new("TextLabel")
-arrow.Size = UDim2.new(0, 120, 0, 26)
-arrow.Position = UDim2.new(0.5, -60, 0.14, 0)
-arrow.BackgroundColor3 = Color3.fromRGB(20, 20, 28)
-arrow.BackgroundTransparency = 0.25
-arrow.Text = ""
-arrow.TextColor3 = Color3.fromRGB(255, 95, 95)
-arrow.Font = Enum.Font.GothamBlack
-arrow.TextSize = 13
-arrow.Visible = false
-arrow.Parent = gui
+-- FOV Circle (for Aimbot)
+local fovRing = Instance.new("Frame")
+fovRing.Name = "AimFovRing"
+fovRing.AnchorPoint = Vector2.new(0.5, 0.5)
+fovRing.Position = UDim2.new(0.5, 0, 0.5, 0)
+fovRing.Size = UDim2.new(0, fovRadius * 2, 0, fovRadius * 2)
+fovRing.BackgroundTransparency = 1
+fovRing.Visible = false
+fovRing.Parent = gui
 
-local arrowCorner = Instance.new("UICorner")
-arrowCorner.CornerRadius = UDim.new(0, 8)
-arrowCorner.Parent = arrow
+local ringCorner = Instance.new("UICorner", fovRing)
+ringCorner.CornerRadius = UDim.new(1, 0)
 
+local ringStroke = Instance.new("UIStroke", fovRing)
+ringStroke.Thickness = 1.5
+ringStroke.Transparency = 0.35
+ringStroke.Color = Color3.fromRGB(90, 200, 255)
+
+-- Mini Button
 local miniBtn = Instance.new("TextButton")
-miniBtn.Size = UDim2.new(0, 130, 0, 34)
+miniBtn.Size = UDim2.new(0, 136, 0, 34)
 miniBtn.Position = UDim2.new(0, 12, 0.5, -17)
-miniBtn.BackgroundColor3 = Color3.fromRGB(32, 135, 98)
-miniBtn.Text = "bashay dawr script"
+miniBtn.BackgroundColor3 = Color3.fromRGB(28, 128, 96)
+miniBtn.Text = "bashay dawr"
 miniBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-miniBtn.Font = Enum.Font.GothamBlack
-miniBtn.TextSize = 11
+miniBtn.Font = Enum.Font.GothamBold
+miniBtn.TextSize = 12
 miniBtn.Active = true
 miniBtn.Draggable = true
+miniBtn.Visible = false
 miniBtn.Parent = gui
+Instance.new("UICorner", miniBtn).CornerRadius = UDim.new(0, 8)
 
-local mCorner = Instance.new("UICorner")
-mCorner.CornerRadius = UDim.new(0, 8)
-mCorner.Parent = miniBtn
-
+-- Main Window
 local main = Instance.new("Frame")
-main.Size = UDim2.new(0, 304, 0, 440)
-main.Position = UDim2.new(0.5, -152, 0.5, -220)
-main.BackgroundColor3 = Color3.fromRGB(15, 16, 23)
+main.Size = UDim2.new(0, 240, 0, 286)
+main.Position = UDim2.new(0.5, -120, 0.5, -143)
+main.BackgroundColor3 = Color3.fromRGB(15, 18, 27)
 main.BorderSizePixel = 0
 main.Active = true
 main.Draggable = true
 main.Parent = gui
+Instance.new("UICorner", main).CornerRadius = UDim.new(0, 12)
 
-local corner = Instance.new("UICorner")
-corner.CornerRadius = UDim.new(0, 14)
-corner.Parent = main
-
-local stroke = Instance.new("UIStroke")
-stroke.Thickness = 2
-stroke.Color = Color3.fromRGB(90, 120, 255)
-stroke.Parent = main
+local mainStroke = Instance.new("UIStroke", main)
+mainStroke.Thickness = 2
+mainStroke.Color = Color3.fromRGB(70, 155, 255)
 
 local header = Instance.new("Frame")
-header.Size = UDim2.new(1, 0, 0, 44)
-header.BackgroundColor3 = Color3.fromRGB(34, 37, 56)
+header.Size = UDim2.new(1, 0, 0, 42)
+header.BackgroundColor3 = Color3.fromRGB(26, 31, 46)
 header.BorderSizePixel = 0
 header.Parent = main
-
-local hCorner = Instance.new("UICorner")
-hCorner.CornerRadius = UDim.new(0, 14)
-hCorner.Parent = header
+Instance.new("UICorner", header).CornerRadius = UDim.new(0, 12)
 
 local title = Instance.new("TextLabel")
-title.Size = UDim2.new(1, -86, 1, 0)
+title.Size = UDim2.new(1, -84, 1, 0)
 title.Position = UDim2.new(0, 12, 0, 0)
 title.BackgroundTransparency = 1
-title.Text = "bashay dawr script"
+title.Text = "bashay dawr • S&R"
 title.TextColor3 = Color3.fromRGB(255, 255, 255)
-title.Font = Enum.Font.GothamBlack
-title.TextSize = 14
+title.Font = Enum.Font.GothamBold
+title.TextSize = 13
 title.TextXAlignment = Enum.TextXAlignment.Left
 title.Parent = header
 
 local hideBtn = Instance.new("TextButton")
-hideBtn.Size = UDim2.new(0, 32, 0, 28)
-hideBtn.Position = UDim2.new(1, -76, 0.5, -14)
-hideBtn.BackgroundColor3 = Color3.fromRGB(65, 70, 95)
+hideBtn.Size = UDim2.new(0, 30, 0, 26)
+hideBtn.Position = UDim2.new(1, -68, 0.5, -13)
+hideBtn.BackgroundColor3 = Color3.fromRGB(62, 70, 94)
 hideBtn.Text = "-"
 hideBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 hideBtn.Font = Enum.Font.GothamBold
-hideBtn.TextSize = 15
+hideBtn.TextSize = 16
 hideBtn.Parent = header
-
-local hideCorner = Instance.new("UICorner")
-hideCorner.CornerRadius = UDim.new(0, 6)
-hideCorner.Parent = hideBtn
+Instance.new("UICorner", hideBtn).CornerRadius = UDim.new(0, 6)
 
 local closeBtn = Instance.new("TextButton")
-closeBtn.Size = UDim2.new(0, 32, 0, 28)
-closeBtn.Position = UDim2.new(1, -40, 0.5, -14)
-closeBtn.BackgroundColor3 = Color3.fromRGB(175, 45, 60)
+closeBtn.Size = UDim2.new(0, 30, 0, 26)
+closeBtn.Position = UDim2.new(1, -34, 0.5, -13)
+closeBtn.BackgroundColor3 = Color3.fromRGB(180, 48, 64)
 closeBtn.Text = "X"
 closeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 closeBtn.Font = Enum.Font.GothamBold
 closeBtn.TextSize = 13
 closeBtn.Parent = header
+Instance.new("UICorner", closeBtn).CornerRadius = UDim.new(0, 6)
 
-local cCorner = Instance.new("UICorner")
-cCorner.CornerRadius = UDim.new(0, 6)
-cCorner.Parent = closeBtn
+local list = Instance.new("Frame")
+list.Size = UDim2.new(1, -20, 1, -56)
+list.Position = UDim2.new(0, 10, 0, 50)
+list.BackgroundTransparency = 1
+list.Parent = main
 
-hideBtn.MouseButton1Click:Connect(function() main.Visible = false end)
-miniBtn.MouseButton1Click:Connect(function() main.Visible = not main.Visible end)
-closeBtn.MouseButton1Click:Connect(function() gui:Destroy() end)
+local layout = Instance.new("UIListLayout", list)
+layout.Padding = UDim.new(0, 7)
 
-local statsLabel = Instance.new("TextLabel")
-statsLabel.Size = UDim2.new(1, -20, 0, 44)
-statsLabel.Position = UDim2.new(0, 10, 0, 50)
-statsLabel.BackgroundColor3 = Color3.fromRGB(25, 28, 40)
-statsLabel.Text = "Booting bashay dawr script..."
-statsLabel.TextColor3 = Color3.fromRGB(180, 240, 200)
-statsLabel.Font = Enum.Font.GothamMedium
-statsLabel.TextSize = 11
-statsLabel.TextWrapped = true
-statsLabel.Parent = main
-
-local sCorner = Instance.new("UICorner")
-sCorner.CornerRadius = UDim.new(0, 8)
-sCorner.Parent = statsLabel
-
-local scroll = Instance.new("ScrollingFrame")
-scroll.Size = UDim2.new(1, -16, 1, -106)
-scroll.Position = UDim2.new(0, 8, 0, 100)
-scroll.BackgroundTransparency = 1
-scroll.ScrollBarThickness = 4
-scroll.CanvasSize = UDim2.new(0, 0, 0, 1460)
-scroll.Parent = main
-
-local layout = Instance.new("UIListLayout")
-layout.Padding = UDim.new(0, 8)
-layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-layout.Parent = scroll
-
-local function makeToggle(text, callback)
-	local state = false
+local function makeToggle(key, labelText, onToggle)
 	local btn = Instance.new("TextButton")
-	btn.Size = UDim2.new(1, -8, 0, 38)
-	btn.BackgroundColor3 = Color3.fromRGB(43, 47, 66)
-	btn.Text = text .. ": OFF"
-	btn.TextColor3 = Color3.fromRGB(240, 240, 248)
-	btn.Font = Enum.Font.GothamMedium
-	btn.TextSize = 13
-	btn.Parent = scroll
-
-	local bc = Instance.new("UICorner")
-	bc.CornerRadius = UDim.new(0, 8)
-	bc.Parent = btn
+	btn.Size = UDim2.new(1, 0, 0, 36)
+	btn.BackgroundColor3 = Color3.fromRGB(34, 39, 55)
+	btn.Text = labelText .. ": OFF"
+	btn.TextColor3 = Color3.fromRGB(235, 238, 248)
+	btn.Font = Enum.Font.GothamBold
+	btn.TextSize = 12
+	btn.Parent = list
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
 
 	btn.MouseButton1Click:Connect(function()
-		state = not state
-		btn.Text = text .. (state and ": ON" or ": OFF")
-		btn.BackgroundColor3 = state and Color3.fromRGB(32, 135, 98) or Color3.fromRGB(43, 47, 66)
-		callback(state)
+		state[key] = not state[key]
+		if state[key] then
+			btn.Text = labelText .. ": ON"
+			btn.BackgroundColor3 = Color3.fromRGB(30, 138, 98)
+		else
+			btn.Text = labelText .. ": OFF"
+			btn.BackgroundColor3 = Color3.fromRGB(34, 39, 55)
+		end
+		if onToggle then onToggle(state[key]) end
 	end)
-	return btn
 end
 
-local function makeAction(text, color, callback)
-	local btn = Instance.new("TextButton")
-	btn.Size = UDim2.new(1, -8, 0, 38)
-	btn.BackgroundColor3 = color or Color3.fromRGB(66, 56, 108)
-	btn.Text = text
-	btn.TextColor3 = Color3.fromRGB(255, 255, 255)
-	btn.Font = Enum.Font.GothamBold
-	btn.TextSize = 13
-	btn.Parent = scroll
+makeToggle("esp", "شوێنی نەفەر (ESP)")
+makeToggle("names", "ناوی نەفەر (Name)")
+makeToggle("aimbot", "ئەیمبۆتی شاز (Aimbot)", function(enabled)
+	fovRing.Visible = enabled
+end)
+makeToggle("runBoost", "ڕاکردنی جێگیر (Run)")
+makeToggle("antiLag", "لاگ کەمکردنەوە (FPS)")
 
-	local bc = Instance.new("UICorner")
-	bc.CornerRadius = UDim.new(0, 8)
-	bc.Parent = btn
-
-	btn.MouseButton1Click:Connect(callback)
-	return btn
-end
-
--- 1. Speed & Presets
-local speedOn = false
-local speedBtn = makeToggle("Safe Speed (" .. currentSpeed .. ")", function(s) speedOn = s end)
-
-makeAction("Cycle Speed (18 / 22 / 26)", Color3.fromRGB(50, 82, 126), function()
-	speedIdx = (speedIdx % #speedPresets) + 1
-	currentSpeed = speedPresets[speedIdx]
-	speedBtn.Text = "Safe Speed (" .. currentSpeed .. ")" .. (speedOn and ": ON" or ": OFF")
-	statsLabel.Text = "Speed set to " .. currentSpeed
+hideBtn.MouseButton1Click:Connect(function()
+	main.Visible = false
+	miniBtn.Visible = true
 end)
 
--- 2. Jump / Noclip / Fly
-local jumpOn = false
-makeToggle("Safe Jump (" .. SAFE_JUMP .. ")", function(s) jumpOn = s end)
+miniBtn.MouseButton1Click:Connect(function()
+	main.Visible = true
+	miniBtn.Visible = false
+end)
 
-local noclipOn = false
-makeToggle("Noclip", function(s) noclipOn = s end)
+closeBtn.MouseButton1Click:Connect(function()
+	fovRing.Visible = false
+	gui:Destroy()
+end)
 
-local flyOn = false
-local bodyVel, bodyGyro
-local function setFly(enabled)
-	flyOn = enabled
-	local char = player.Character
-	local root = char and char:FindFirstChild("HumanoidRootPart")
-	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	if enabled and root and hum then
-		hum.PlatformStand = true
-		bodyVel = Instance.new("BodyVelocity")
-		bodyVel.MaxForce = Vector3.new(1e5, 1e5, 1e5)
-		bodyVel.Velocity = Vector3.zero
-		bodyVel.Parent = root
+-- Visuals Storage
+local visuals = {}
 
-		bodyGyro = Instance.new("BodyGyro")
-		bodyGyro.MaxTorque = Vector3.new(1e5, 1e5, 1e5)
-		bodyGyro.P = 2500
-		bodyGyro.CFrame = root.CFrame
-		bodyGyro.Parent = root
-	else
-		if bodyVel then bodyVel:Destroy() bodyVel = nil end
-		if bodyGyro then bodyGyro:Destroy() bodyGyro = nil end
-		if hum then hum.PlatformStand = false end
+local function clearVisuals(plr)
+	local data = visuals[plr]
+	if data then
+		if data.highlight then data.highlight:Destroy() end
+		if data.billboard then data.billboard:Destroy() end
+		visuals[plr] = nil
 	end
 end
-makeToggle("Gentle Fly", setFly)
 
--- 3. ESP + Direction Radar
-local espFolder = Instance.new("Folder")
-espFolder.Name = "BashayESP"
-espFolder.Parent = gui
-local espOn = false
-local nameEspOn = false
-local radarOn = false
+local function isEnemy(plr)
+	if not teamCheck then return true end
+	if localPlayer.Team and plr.Team then
+		return plr.Team ~= localPlayer.Team
+	end
+	return true
+end
 
-local function refreshESP()
-	espFolder:ClearAllChildren()
-	if not espOn and not nameEspOn then return end
+local function ensureVisuals(plr)
+	if plr == localPlayer then return end
+	local char = plr.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	local head = char and char:FindFirstChild("Head")
+	if not char or not root then return end
+
+	local data = visuals[plr] or {}
+	local enemy = isEnemy(plr)
+
+	if state.esp then
+		if not data.highlight or data.highlight.Parent ~= char then
+			if data.highlight then data.highlight:Destroy() end
+			local hl = Instance.new("Highlight")
+			hl.Name = "BashayESP"
+			hl.FillTransparency = 0.62
+			hl.OutlineTransparency = 0
+			hl.Adornee = char
+			hl.Parent = char
+			data.highlight = hl
+		end
+		data.highlight.FillColor = enemy and Color3.fromRGB(255, 70, 80) or Color3.fromRGB(70, 180, 255)
+		data.highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
+	elseif data.highlight then
+		data.highlight:Destroy()
+		data.highlight = nil
+	end
+
+	if state.names and head then
+		if not data.billboard or data.billboard.Adornee ~= head then
+			if data.billboard then data.billboard:Destroy() end
+			local bb = Instance.new("BillboardGui")
+			bb.Name = "BashayNameTag"
+			bb.Size = UDim2.new(0, 150, 0, 34)
+			bb.StudsOffset = Vector3.new(0, 2.6, 0)
+			bb.AlwaysOnTop = true
+			bb.Adornee = head
+			bb.Parent = gui
+
+			local lbl = Instance.new("TextLabel")
+			lbl.Size = UDim2.new(1, 0, 1, 0)
+			lbl.BackgroundTransparency = 1
+			lbl.TextStrokeTransparency = 0.2
+			lbl.Font = Enum.Font.GothamBold
+			lbl.TextSize = 13
+			lbl.Parent = bb
+
+			data.billboard = bb
+			data.label = lbl
+		end
+
+		local myRoot = localPlayer.Character and localPlayer.Character:FindFirstChild("HumanoidRootPart")
+		local distText = ""
+		if myRoot then
+			distText = string.format(" [%dm]", math.floor((root.Position - myRoot.Position).Magnitude))
+		end
+		if data.label then
+			data.label.Text = plr.DisplayName .. distText
+			data.label.TextColor3 = enemy and Color3.fromRGB(255, 210, 210) or Color3.fromRGB(185, 235, 255)
+		end
+	elseif data.billboard then
+		data.billboard:Destroy()
+		data.billboard = nil
+		data.label = nil
+	end
+
+	visuals[plr] = data
+end
+
+Players.PlayerRemoving:Connect(clearVisuals)
+
+-- Smart Aimbot (closest to screen center within FOV + distance)
+local function getBestTarget()
+	local char = localPlayer.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not root then return nil end
+
+	local screenCenter = Vector2.new(Camera.ViewportSize.X * 0.5, Camera.ViewportSize.Y * 0.5)
+	local bestPart = nil
+	local bestScore = math.huge
+
 	for _, plr in ipairs(Players:GetPlayers()) do
-		if plr ~= player and plr.Character then
-			if espOn then
-				local hl = Instance.new("Highlight")
-				hl.FillColor = Color3.fromRGB(255, 70, 90)
-				hl.OutlineColor = Color3.fromRGB(255, 255, 255)
-				hl.FillTransparency = 0.55
-				hl.Adornee = plr.Character
-				hl.Parent = espFolder
-			end
-			if nameEspOn then
-				local head = plr.Character:FindFirstChild("Head")
-				if head then
-					local bb = Instance.new("BillboardGui")
-					bb.Size = UDim2.new(0, 140, 0, 32)
-					bb.StudsOffset = Vector3.new(0, 2.5, 0)
-					bb.AlwaysOnTop = true
-					bb.Adornee = head
-					bb.Parent = espFolder
+		if plr ~= localPlayer and isEnemy(plr) and plr.Character then
+			local targetRoot = plr.Character:FindFirstChild("HumanoidRootPart")
+			local hum = plr.Character:FindFirstChildOfClass("Humanoid")
+			local head = plr.Character:FindFirstChild("Head")
 
-					local lbl = Instance.new("TextLabel")
-					lbl.Name = "Tag"
-					lbl.Size = UDim2.new(1, 0, 1, 0)
-					lbl.BackgroundTransparency = 1
-					lbl.TextColor3 = Color3.fromRGB(255, 230, 120)
-					lbl.TextStrokeTransparency = 0.2
-					lbl.Font = Enum.Font.GothamBold
-					lbl.TextSize = 11
-					lbl.Text = plr.Name
-					lbl.Parent = bb
+			if targetRoot and hum and hum.Health > 0 then
+				local dist3D = (targetRoot.Position - root.Position).Magnitude
+				if dist3D <= maxAimDistance then
+					local part = head or targetRoot
+					local screenPos, onScreen = Camera:WorldToViewportPoint(part.Position)
+					if onScreen and screenPos.Z > 0 then
+						local dist2D = (Vector2.new(screenPos.X, screenPos.Y) - screenCenter).Magnitude
+						if dist2D <= fovRadius then
+							local score = dist2D + (dist3D * 0.35)
+							if score < bestScore then
+								bestScore = score
+								bestPart = part
+							end
+						end
+					end
 				end
 			end
 		end
 	end
+
+	return bestPart
 end
 
-makeToggle("Player Highlight ESP", function(s) espOn = s refreshESP() end)
-makeToggle("Name + Distance ESP", function(s) nameEspOn = s refreshESP() end)
-makeToggle("Nearest Radar Arrow", function(s) radarOn = s arrow.Visible = s end)
+-- Anti-Lag
+local function applyAntiLag()
+	if antiLagApplied then return end
+	antiLagApplied = true
 
--- 4. Camera & Chaos
-local camTrackOn = false
-makeToggle("Cam Track Nearest", function(s) camTrackOn = s end)
-
-local rainbowOn = false
-makeToggle("Rainbow Neon Hub", function(s) rainbowOn = s end)
-
-local spinOn = false
-makeToggle("Chaos Spin (Client)", function(s) spinOn = s end)
-
-local fovList = {70, 90, 110}
-local fovIdx = 1
-makeAction("Cycle Camera FOV (70/90/110)", Color3.fromRGB(50, 82, 126), function()
-	fovIdx = (fovIdx % #fovList) + 1
-	local cam = workspace.CurrentCamera
-	if cam then cam.FieldOfView = fovList[fovIdx] end
-end)
-
-local oldBrightness, oldGlobalShadows = Lighting.Brightness, Lighting.GlobalShadows
-makeToggle("FullBright", function(s)
-	if s then
-		Lighting.Brightness = 2
+	pcall(function()
 		Lighting.GlobalShadows = false
-		Lighting.ClockTime = 14
-	else
-		Lighting.Brightness = oldBrightness
-		Lighting.GlobalShadows = oldGlobalShadows
-	end
-end)
+		Lighting.FogEnd = 1e9
+		for _, v in ipairs(Lighting:GetChildren()) do
+			if v:IsA("PostEffect") then
+				v.Enabled = false
+			end
+		end
+	end)
 
-makeAction("FPS Boost (Low GFX)", nil, function()
-	pcall(function() settings().Rendering.QualityLevel = Enum.QualityLevel.Level01 end)
 	for _, obj in ipairs(workspace:GetDescendants()) do
 		if obj:IsA("BasePart") then
 			obj.Material = Enum.Material.SmoothPlastic
 			obj.Reflectance = 0
+		elseif obj:IsA("Decal") or obj:IsA("Texture") then
+			obj.Transparency = 1
 		elseif obj:IsA("ParticleEmitter") or obj:IsA("Trail") then
 			obj.Enabled = false
 		end
 	end
-	statsLabel.Text = "FPS Boost applied"
-end)
+end
 
--- 5. Modes & Utilities
-makeAction("Preset: Stealth (Speed 18 + ESP)", Color3.fromRGB(40, 90, 110), function()
-	speedIdx = 1
-	currentSpeed = speedPresets[speedIdx]
-	speedOn = true
-	spinOn = false
-	camTrackOn = false
-	espOn = true
-	refreshESP()
-	speedBtn.Text = "Safe Speed (" .. currentSpeed .. "): ON"
-	statsLabel.Text = "Stealth preset active"
-end)
-
-makeAction("Preset: Chaos (Neon + Radar + Spin)", Color3.fromRGB(125, 45, 130), function()
-	rainbowOn = true
-	radarOn = true
-	arrow.Visible = true
-	nameEspOn = true
-	spinOn = true
-	refreshESP()
-	statsLabel.Text = "Chaos preset active"
-end)
-
-local fastPrompt = false
-makeToggle("Fast Prompt", function(s) fastPrompt = s end)
-ProximityPromptService.PromptButtonHoldBegan:Connect(function(prompt)
-	if fastPrompt and typeof(fireproximityprompt) == "function" then
-		pcall(fireproximityprompt, prompt)
+-- Main Loop
+RunService.RenderStepped:Connect(function()
+	if state.antiLag then
+		applyAntiLag()
 	end
-end)
 
-local antiAfk = false
-makeToggle("Anti-AFK", function(s) antiAfk = s end)
-player.Idled:Connect(function()
-	if antiAfk then
-		pcall(function()
-			VirtualUser:CaptureController()
-			VirtualUser:ClickButton2(Vector2.new())
-		end)
-	end
-end)
-
-makeAction("Save Base Spot", nil, function()
-	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	if root then savedBaseCFrame = root.CFrame statsLabel.Text = "Base saved" end
-end)
-
-makeAction("TP Saved Base (Test)", nil, function()
-	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	if root and savedBaseCFrame then root.CFrame = savedBaseCFrame + Vector3.new(0, 2, 0) end
-end)
-
-makeAction("Unstick Nudge", nil, function()
-	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	if root then root.CFrame = root.CFrame + (root.CFrame.LookVector * -3) + Vector3.new(0, 2, 0) end
-end)
-
-makeAction("Panic Reset (Mods OFF)", Color3.fromRGB(150, 95, 35), function()
-	speedOn = false
-	jumpOn = false
-	noclipOn = false
-	spinOn = false
-	camTrackOn = false
-	radarOn = false
-	arrow.Visible = false
-	setFly(false)
-	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-	if hum then hum.WalkSpeed = 16 hum.JumpPower = 50 end
-	statsLabel.Text = "All mods reset"
-end)
-
-makeAction("Copy Server JobId", nil, function()
-	if typeof(setclipboard) == "function" then
-		pcall(setclipboard, tostring(game.JobId))
-		statsLabel.Text = "JobId copied"
-	else
-		statsLabel.Text = "JobId: " .. tostring(game.JobId)
-	end
-end)
-
-makeAction("Rejoin Server", nil, function()
-	pcall(function() TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, player) end)
-end)
-
-makeAction("Server Hop", nil, function()
-	task.spawn(function()
-		local ok, res = pcall(function()
-			local url = ("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&limit=100"):format(game.PlaceId)
-			return HttpService:JSONDecode(game:HttpGet(url))
-		end)
-		if ok and res and res.data then
-			for _, srv in ipairs(res.data) do
-				if srv.playing < srv.maxPlayers and srv.id ~= game.JobId then
-					pcall(function() TeleportService:TeleportToPlaceInstance(game.PlaceId, srv.id, player) end)
-					break
-				end
-			end
+	if state.runBoost then
+		local hum = localPlayer.Character and localPlayer.Character:FindFirstChildOfClass("Humanoid")
+		if hum and hum.Health > 0 and hum.WalkSpeed < boostSpeed then
+			hum.WalkSpeed = boostSpeed
 		end
-	end)
-end)
+	end
 
-local auto
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr ~= localPlayer then
+			ensureVisuals(plr)
+		end
+	end
+
+	if state.aimbot then
+		local target = getBestTarget()
+		if target then
+			local desired = CFrame.lookAt(Camera.CFrame.Position, target.Position)
+			Camera.CFrame = Camera.CFrame:Lerp(desired, aimSmoothness)
+		end
+	end
+end)
