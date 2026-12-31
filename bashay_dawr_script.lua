@@ -1,4 +1,4 @@
--- bashay dawr script (Safe Lite + Auto Save + Rainbow UI + 250m Silent Aim + FOV + HP + Wall Check)
+-- bashay dawr script (Safe Lite + Auto Save + Rainbow Title Only + Dark UI + Merged Wall Check Silent Aim)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Lighting = game:GetService("Lighting")
@@ -13,7 +13,6 @@ local state = {
 	esp = false,
 	names = false,
 	silentAim = false,
-	wallCheck = true,
 	antiLag = false,
 	fovRadius = 115,
 }
@@ -73,7 +72,7 @@ gui.Name = "BashayDawrStealRun"
 gui.ResetOnSpawn = false
 gui.Parent = playerGui
 
--- Rainbow FOV Ring
+-- Dark FOV Ring
 local fovRing = Instance.new("Frame")
 fovRing.Name = "SilentFovRing"
 fovRing.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -85,22 +84,22 @@ fovRing.Parent = gui
 
 Instance.new("UICorner", fovRing).CornerRadius = UDim.new(1, 0)
 local ringStroke = Instance.new("UIStroke", fovRing)
-ringStroke.Thickness = 1.4
-ringStroke.Transparency = 0.35
-ringStroke.Color = Color3.fromRGB(255, 255, 255)
+ringStroke.Thickness = 1.2
+ringStroke.Transparency = 0.55
+ringStroke.Color = Color3.fromRGB(38, 38, 44)
 
 local function applyFovSize()
 	state.fovRadius = clampFov(state.fovRadius)
 	fovRing.Size = UDim2.new(0, state.fovRadius * 2, 0, state.fovRadius * 2)
 end
 
--- Mini Button
+-- Mini Button (Dark)
 local miniBtn = Instance.new("TextButton")
 miniBtn.Size = UDim2.new(0, 136, 0, 34)
 miniBtn.Position = UDim2.new(0, 12, 0.5, -17)
-miniBtn.BackgroundColor3 = Color3.fromRGB(18, 18, 26)
+miniBtn.BackgroundColor3 = Color3.fromRGB(10, 10, 12)
 miniBtn.Text = "bashay dawr"
-miniBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+miniBtn.TextColor3 = Color3.fromRGB(235, 235, 240)
 miniBtn.Font = Enum.Font.GothamBold
 miniBtn.TextSize = 12
 miniBtn.Active = true
@@ -109,14 +108,14 @@ miniBtn.Visible = false
 miniBtn.Parent = gui
 Instance.new("UICorner", miniBtn).CornerRadius = UDim.new(0, 8)
 local miniStroke = Instance.new("UIStroke", miniBtn)
-miniStroke.Thickness = 2
-miniStroke.Color = Color3.fromRGB(255, 255, 255)
+miniStroke.Thickness = 1.4
+miniStroke.Color = Color3.fromRGB(32, 32, 38)
 
--- Main Window (Rainbow Theme)
+-- Main Window (Black Theme)
 local main = Instance.new("Frame")
-main.Size = UDim2.new(0, 240, 0, 332)
-main.Position = UDim2.new(0.5, -120, 0.5, -166)
-main.BackgroundColor3 = Color3.fromRGB(14, 14, 22)
+main.Size = UDim2.new(0, 240, 0, 290)
+main.Position = UDim2.new(0.5, -120, 0.5, -145)
+main.BackgroundColor3 = Color3.fromRGB(6, 6, 8)
 main.BorderSizePixel = 0
 main.Active = true
 main.Draggable = true
@@ -124,33 +123,34 @@ main.Parent = gui
 Instance.new("UICorner", main).CornerRadius = UDim.new(0, 12)
 
 local mainStroke = Instance.new("UIStroke", main)
-mainStroke.Thickness = 2.4
-mainStroke.Color = Color3.fromRGB(255, 255, 255)
+mainStroke.Thickness = 1.6
+mainStroke.Color = Color3.fromRGB(34, 34, 40)
 
 local header = Instance.new("Frame")
 header.Size = UDim2.new(1, 0, 0, 42)
-header.BackgroundColor3 = Color3.fromRGB(22, 22, 34)
+header.BackgroundColor3 = Color3.fromRGB(12, 12, 15)
 header.BorderSizePixel = 0
 header.Parent = main
 Instance.new("UICorner", header).CornerRadius = UDim.new(0, 12)
 
+-- Rainbow Title Only
 local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -84, 1, 0)
 title.Position = UDim2.new(0, 12, 0, 0)
 title.BackgroundTransparency = 1
-title.Text = "bashay dawr • Rainbow"
+title.Text = "bashay dawr"
 title.TextColor3 = Color3.fromRGB(255, 255, 255)
 title.Font = Enum.Font.GothamBold
-title.TextSize = 13
+title.TextSize = 14
 title.TextXAlignment = Enum.TextXAlignment.Left
 title.Parent = header
 
 local hideBtn = Instance.new("TextButton")
 hideBtn.Size = UDim2.new(0, 30, 0, 26)
 hideBtn.Position = UDim2.new(1, -68, 0.5, -13)
-hideBtn.BackgroundColor3 = Color3.fromRGB(34, 34, 48)
+hideBtn.BackgroundColor3 = Color3.fromRGB(20, 20, 24)
 hideBtn.Text = "-"
-hideBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+hideBtn.TextColor3 = Color3.fromRGB(225, 225, 230)
 hideBtn.Font = Enum.Font.GothamBold
 hideBtn.TextSize = 16
 hideBtn.Parent = header
@@ -159,9 +159,9 @@ Instance.new("UICorner", hideBtn).CornerRadius = UDim.new(0, 6)
 local closeBtn = Instance.new("TextButton")
 closeBtn.Size = UDim2.new(0, 30, 0, 26)
 closeBtn.Position = UDim2.new(1, -34, 0.5, -13)
-closeBtn.BackgroundColor3 = Color3.fromRGB(160, 30, 50)
+closeBtn.BackgroundColor3 = Color3.fromRGB(26, 26, 30)
 closeBtn.Text = "X"
-closeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+closeBtn.TextColor3 = Color3.fromRGB(225, 225, 230)
 closeBtn.Font = Enum.Font.GothamBold
 closeBtn.TextSize = 13
 closeBtn.Parent = header
@@ -176,8 +176,6 @@ list.Parent = main
 local layout = Instance.new("UIListLayout", list)
 layout.Padding = UDim.new(0, 7)
 
-local toggleStrokes = {}
-
 local function makeToggle(key, labelText, onToggle)
 	local btn = Instance.new("TextButton")
 	btn.Size = UDim2.new(1, 0, 0, 36)
@@ -186,21 +184,20 @@ local function makeToggle(key, labelText, onToggle)
 	btn.Parent = list
 	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
 	local stroke = Instance.new("UIStroke", btn)
-	stroke.Thickness = 1.4
-	stroke.Color = Color3.fromRGB(255, 255, 255)
-	table.insert(toggleStrokes, { key = key, stroke = stroke })
+	stroke.Thickness = 1
+	stroke.Color = Color3.fromRGB(32, 32, 38)
 
 	local function refresh()
 		if state[key] then
 			btn.Text = labelText .. ": ON"
-			btn.BackgroundColor3 = Color3.fromRGB(28, 36, 48)
+			btn.BackgroundColor3 = Color3.fromRGB(24, 24, 29)
 			btn.TextColor3 = Color3.fromRGB(255, 255, 255)
-			stroke.Transparency = 0.1
+			stroke.Color = Color3.fromRGB(70, 70, 82)
 		else
 			btn.Text = labelText .. ": OFF"
-			btn.BackgroundColor3 = Color3.fromRGB(18, 18, 26)
-			btn.TextColor3 = Color3.fromRGB(175, 175, 190)
-			stroke.Transparency = 0.65
+			btn.BackgroundColor3 = Color3.fromRGB(11, 11, 14)
+			btn.TextColor3 = Color3.fromRGB(145, 145, 155)
+			stroke.Color = Color3.fromRGB(28, 28, 34)
 		end
 	end
 
@@ -220,22 +217,20 @@ makeToggle("silentAim", "سایلەنت ئەیم (250m)", function(enabled)
 	fovRing.Visible = enabled
 	if not enabled then currentSilentTarget = nil end
 end)
-makeToggle("wallCheck", "پشکنینی دیوار (Wall)")
 makeToggle("antiLag", "لاگ کەمکردنەوە (FPS)")
 
--- FOV Cycle Button
+-- FOV Cycle Button (Dark)
 local fovBtn = Instance.new("TextButton")
 fovBtn.Size = UDim2.new(1, 0, 0, 36)
-fovBtn.BackgroundColor3 = Color3.fromRGB(22, 24, 34)
-fovBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+fovBtn.BackgroundColor3 = Color3.fromRGB(14, 14, 18)
+fovBtn.TextColor3 = Color3.fromRGB(220, 220, 228)
 fovBtn.Font = Enum.Font.GothamBold
 fovBtn.TextSize = 12
 fovBtn.Parent = list
 Instance.new("UICorner", fovBtn).CornerRadius = UDim.new(0, 8)
 local fovStroke = Instance.new("UIStroke", fovBtn)
-fovStroke.Thickness = 1.4
-fovStroke.Transparency = 0.35
-fovStroke.Color = Color3.fromRGB(255, 255, 255)
+fovStroke.Thickness = 1
+fovStroke.Color = Color3.fromRGB(36, 36, 42)
 
 local function refreshFovBtn()
 	fovBtn.Text = string.format("قەبارەی FOV: %d", state.fovRadius)
@@ -266,45 +261,42 @@ miniBtn.MouseButton1Click:Connect(function()
 	miniBtn.Visible = false
 end)
 
-closeBtn.MouseButton1Click:Connect(function()
-	fovRing.Visible = false
-	currentSilentTarget = nil
-	gui:Destroy()
-end)
-
--- Rainbow Theme Updater
-local function updateRainbowUI()
-	local t = os.clock() * 0.22
-	local c1 = Color3.fromHSV(t % 1, 0.9, 1)
-	local c2 = Color3.fromHSV((t + 0.18) % 1, 0.9, 1)
-	local c3 = Color3.fromHSV((t + 0.36) % 1, 0.9, 1)
-
-	mainStroke.Color = c1
-	miniStroke.Color = c1
-	ringStroke.Color = c2
-	fovStroke.Color = c3
-	title.TextColor3 = c3
-	miniBtn.TextColor3 = c2
-
-	for _, item in ipairs(toggleStrokes) do
-		if state[item.key] then
-			item.stroke.Color = c1
-		else
-			item.stroke.Color = c2
-		end
-	end
-end
-
--- Visuals Storage
+-- Visuals Storage & Auto Cleanup
 local visuals = {}
+local isShuttingDown = false
 
 local function clearVisuals(plr)
 	local data = visuals[plr]
 	if data then
-		if data.highlight then data.highlight:Destroy() end
-		if data.billboard then data.billboard:Destroy() end
+		if data.highlight then pcall(function() data.highlight:Destroy() end) end
+		if data.billboard then pcall(function() data.billboard:Destroy() end) end
 		visuals[plr] = nil
 	end
+end
+
+local function cleanupAllVisuals()
+	for plr in pairs(visuals) do
+		clearVisuals(plr)
+	end
+	for _, obj in ipairs(workspace:GetDescendants()) do
+		if obj.Name == "BashayESP" and obj:IsA("Highlight") then
+			pcall(function() obj:Destroy() end)
+		end
+	end
+end
+
+closeBtn.MouseButton1Click:Connect(function()
+	isShuttingDown = true
+	fovRing.Visible = false
+	currentSilentTarget = nil
+	cleanupAllVisuals()
+	gui:Destroy()
+end)
+
+-- Rainbow Title Only Updater
+local function updateRainbowTitle()
+	local hue = (os.clock() * 0.22) % 1
+	title.TextColor3 = Color3.fromHSV(hue, 0.95, 1)
 end
 
 local function getTeamColor(plr)
@@ -325,12 +317,15 @@ local function getHpColor(hp, maxHp)
 end
 
 local function ensureVisuals(plr)
-	if plr == localPlayer then return end
+	if isShuttingDown or plr == localPlayer then return end
 	local char = plr.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart")
 	local head = char and char:FindFirstChild("Head")
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	if not char or not root then return end
+	if not char or not root or (hum and hum.Health <= 0) then
+		clearVisuals(plr)
+		return
+	end
 
 	local data = visuals[plr] or {}
 	local espColor, textColor = getTeamColor(plr)
@@ -419,12 +414,40 @@ local function ensureVisuals(plr)
 	visuals[plr] = data
 end
 
+-- Auto cleanup hooks for players & respawns
+local function hookPlayerCleanup(plr)
+	plr.CharacterAdded:Connect(function(char)
+		clearVisuals(plr)
+		local hum = char:WaitForChild("Humanoid", 10)
+		if hum then
+			hum.Died:Connect(function()
+				clearVisuals(plr)
+			end)
+		end
+	end)
+end
+
+for _, plr in ipairs(Players:GetPlayers()) do
+	if plr ~= localPlayer then
+		hookPlayerCleanup(plr)
+	end
+end
+
+Players.PlayerAdded:Connect(function(plr)
+	if plr ~= localPlayer then
+		hookPlayerCleanup(plr)
+	end
+end)
+
 Players.PlayerRemoving:Connect(clearVisuals)
 
--- Wall Check (Visibility from Camera to Target Part)
-local function isVisible(targetChar, targetPart)
-	if not state.wallCheck then return true end
+localPlayer.CharacterAdded:Connect(function()
+	currentSilentTarget = nil
+	cleanupAllVisuals()
+end)
 
+-- Wall Check built into Silent Aim
+local function isVisible(targetChar, targetPart)
 	local origin = Camera.CFrame.Position
 	local direction = targetPart.Position - origin
 	local params = RaycastParams.new()
@@ -486,18 +509,25 @@ local function getSilentTarget()
 	return bestPart
 end
 
+-- Merged Wall Check + Bullet Hook + Silent Aim
 pcall(function()
 	if not hookmetamethod then return end
 	local oldNamecall
 	oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
 		local method = getnamecallmethod()
-		if state.silentAim and currentSilentTarget and self == workspace then
-			if method == "Raycast" then
+		if not isShuttingDown and state.silentAim and currentSilentTarget and self == workspace then
+			local targetChar = currentSilentTarget.Parent
+			if targetChar and isVisible(targetChar, currentSilentTarget) then
 				local args = { ... }
-				if typeof(args[1]) == "Vector3" then
+				if method == "Raycast" and typeof(args[1]) == "Vector3" then
 					local origin = args[1]
 					local dist = typeof(args[2]) == "Vector3" and args[2].Magnitude or 300
 					args[2] = (currentSilentTarget.Position - origin).Unit * dist
+					return oldNamecall(self, table.unpack(args))
+				elseif (method == "FindPartOnRay" or method == "FindPartOnRayWithIgnoreList") and typeof(args[1]) == "Ray" then
+					local oldRay = args[1]
+					local dir = (currentSilentTarget.Position - oldRay.Origin).Unit * oldRay.Direction.Magnitude
+					args[1] = Ray.new(oldRay.Origin, dir)
 					return oldNamecall(self, table.unpack(args))
 				end
 			end
@@ -533,7 +563,9 @@ local function applyAntiLag()
 end
 
 RunService.RenderStepped:Connect(function()
-	updateRainbowUI()
+	if isShuttingDown then return end
+
+	updateRainbowTitle()
 
 	if state.antiLag then
 		applyAntiLag()
