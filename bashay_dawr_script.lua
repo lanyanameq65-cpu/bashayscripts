@@ -1,4 +1,4 @@
--- bashay dawr script (Safe Lite + Auto Save + Rainbow Title Only + Dark UI + Merged Wall Check Silent Aim)
+-- bashay dawr script (Crash-Fix + Safe Lite + Auto Save + Rainbow Title Only)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Lighting = game:GetService("Lighting")
@@ -17,10 +17,10 @@ local state = {
 	fovRadius = 115,
 }
 
--- Fixed Silent Aim Range (250m)
 local maxAimDistance = 250
 local antiLagApplied = false
 local currentSilentTarget = nil
+local isShuttingDown = false
 local saveFile = "bashay_dawr_safe_config.json"
 
 local function clampFov(val)
@@ -61,7 +61,6 @@ local function isTeammate(plr)
 	return false
 end
 
--- Clean previous GUI
 local playerGui = localPlayer:WaitForChild("PlayerGui")
 if playerGui:FindFirstChild("BashayDawrStealRun") then
 	playerGui.BashayDawrStealRun:Destroy()
@@ -72,7 +71,6 @@ gui.Name = "BashayDawrStealRun"
 gui.ResetOnSpawn = false
 gui.Parent = playerGui
 
--- Dark FOV Ring
 local fovRing = Instance.new("Frame")
 fovRing.Name = "SilentFovRing"
 fovRing.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -93,7 +91,6 @@ local function applyFovSize()
 	fovRing.Size = UDim2.new(0, state.fovRadius * 2, 0, state.fovRadius * 2)
 end
 
--- Mini Button (Dark)
 local miniBtn = Instance.new("TextButton")
 miniBtn.Size = UDim2.new(0, 136, 0, 34)
 miniBtn.Position = UDim2.new(0, 12, 0.5, -17)
@@ -111,7 +108,6 @@ local miniStroke = Instance.new("UIStroke", miniBtn)
 miniStroke.Thickness = 1.4
 miniStroke.Color = Color3.fromRGB(32, 32, 38)
 
--- Main Window (Black Theme)
 local main = Instance.new("Frame")
 main.Size = UDim2.new(0, 240, 0, 290)
 main.Position = UDim2.new(0.5, -120, 0.5, -145)
@@ -133,7 +129,6 @@ header.BorderSizePixel = 0
 header.Parent = main
 Instance.new("UICorner", header).CornerRadius = UDim.new(0, 12)
 
--- Rainbow Title Only
 local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -84, 1, 0)
 title.Position = UDim2.new(0, 12, 0, 0)
@@ -219,7 +214,6 @@ makeToggle("silentAim", "سایلەنت ئەیم (250m)", function(enabled)
 end)
 makeToggle("antiLag", "لاگ کەمکردنەوە (FPS)")
 
--- FOV Cycle Button (Dark)
 local fovBtn = Instance.new("TextButton")
 fovBtn.Size = UDim2.new(1, 0, 0, 36)
 fovBtn.BackgroundColor3 = Color3.fromRGB(14, 14, 18)
@@ -261,9 +255,7 @@ miniBtn.MouseButton1Click:Connect(function()
 	miniBtn.Visible = false
 end)
 
--- Visuals Storage & Auto Cleanup
 local visuals = {}
-local isShuttingDown = false
 
 local function clearVisuals(plr)
 	local data = visuals[plr]
@@ -278,11 +270,6 @@ local function cleanupAllVisuals()
 	for plr in pairs(visuals) do
 		clearVisuals(plr)
 	end
-	for _, obj in ipairs(workspace:GetDescendants()) do
-		if obj.Name == "BashayESP" and obj:IsA("Highlight") then
-			pcall(function() obj:Destroy() end)
-		end
-	end
 end
 
 closeBtn.MouseButton1Click:Connect(function()
@@ -293,12 +280,6 @@ closeBtn.MouseButton1Click:Connect(function()
 	gui:Destroy()
 end)
 
--- Rainbow Title Only Updater
-local function updateRainbowTitle()
-	local hue = (os.clock() * 0.22) % 1
-	title.TextColor3 = Color3.fromHSV(hue, 0.95, 1)
-end
-
 local function getTeamColor(plr)
 	if isTeammate(plr) then
 		return Color3.fromRGB(55, 145, 255), Color3.fromRGB(190, 225, 255)
@@ -308,11 +289,8 @@ end
 
 local function getHpColor(hp, maxHp)
 	local ratio = maxHp > 0 and math.clamp(hp / maxHp, 0, 1) or 0
-	if ratio > 0.6 then
-		return Color3.fromRGB(110, 255, 140)
-	elseif ratio > 0.3 then
-		return Color3.fromRGB(255, 215, 90)
-	end
+	if ratio > 0.6 then return Color3.fromRGB(110, 255, 140) end
+	if ratio > 0.3 then return Color3.fromRGB(255, 215, 90) end
 	return Color3.fromRGB(255, 80, 90)
 end
 
@@ -322,58 +300,62 @@ local function ensureVisuals(plr)
 	local root = char and char:FindFirstChild("HumanoidRootPart")
 	local head = char and char:FindFirstChild("Head")
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	if not char or not root or (hum and hum.Health <= 0) then
+	if not char or not root or not hum or hum.Health <= 0 then
 		clearVisuals(plr)
 		return
 	end
 
-	local data = visuals[plr] or {}
+	local data = visuals[plr]
+	if not data then
+		data = {}
+		visuals[plr] = data
+	end
+
 	local espColor, textColor = getTeamColor(plr)
 
 	if state.esp then
-		if not data.highlight or data.highlight.Parent ~= char then
-			if data.highlight then data.highlight:Destroy() end
+		if not data.highlight or not data.highlight.Parent then
 			local hl = Instance.new("Highlight")
 			hl.Name = "BashayESP"
-			hl.FillTransparency = 0.62
-			hl.OutlineTransparency = 0
+			hl.FillTransparency = 0.65
+			hl.OutlineTransparency = 0.1
+			hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
 			hl.Adornee = char
-			hl.Parent = char
+			hl.Parent = gui
 			data.highlight = hl
 		end
+		data.highlight.Adornee = char
 		data.highlight.FillColor = espColor
 		data.highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
+		data.highlight.Enabled = true
 	elseif data.highlight then
-		data.highlight:Destroy()
-		data.highlight = nil
+		data.highlight.Enabled = false
 	end
 
 	if state.names and head then
-		if not data.billboard or data.billboard.Adornee ~= head then
-			if data.billboard then data.billboard:Destroy() end
+		if not data.billboard or not data.billboard.Parent then
 			local bb = Instance.new("BillboardGui")
 			bb.Name = "BashayNameTag"
-			bb.Size = UDim2.new(0, 195, 0, 44)
+			bb.Size = UDim2.new(0, 190, 0, 42)
 			bb.StudsOffset = Vector3.new(0, 2.8, 0)
 			bb.AlwaysOnTop = true
+			bb.MaxDistance = 260
 			bb.Adornee = head
 			bb.Parent = gui
 
 			local nameLbl = Instance.new("TextLabel")
-			nameLbl.Name = "NameLabel"
 			nameLbl.Size = UDim2.new(1, 0, 0.55, 0)
 			nameLbl.BackgroundTransparency = 1
-			nameLbl.TextStrokeTransparency = 0.2
+			nameLbl.TextStrokeTransparency = 0.25
 			nameLbl.Font = Enum.Font.GothamBold
 			nameLbl.TextSize = 13
 			nameLbl.Parent = bb
 
 			local hpLbl = Instance.new("TextLabel")
-			hpLbl.Name = "HpLabel"
 			hpLbl.Size = UDim2.new(1, 0, 0.45, 0)
 			hpLbl.Position = UDim2.new(0, 0, 0.55, 0)
 			hpLbl.BackgroundTransparency = 1
-			hpLbl.TextStrokeTransparency = 0.25
+			hpLbl.TextStrokeTransparency = 0.3
 			hpLbl.Font = Enum.Font.GothamBold
 			hpLbl.TextSize = 11
 			hpLbl.Parent = bb
@@ -382,6 +364,9 @@ local function ensureVisuals(plr)
 			data.nameLabel = nameLbl
 			data.hpLabel = hpLbl
 		end
+
+		data.billboard.Adornee = head
+		data.billboard.Enabled = true
 
 		local myRoot = localPlayer.Character and localPlayer.Character:FindFirstChild("HumanoidRootPart")
 		local distText = ""
@@ -393,89 +378,53 @@ local function ensureVisuals(plr)
 			data.nameLabel.Text = plr.DisplayName .. distText
 			data.nameLabel.TextColor3 = textColor
 		end
-
 		if data.hpLabel then
-			if hum then
-				local hp = math.max(0, math.floor(hum.Health))
-				local maxHp = math.max(1, math.floor(hum.MaxHealth))
-				data.hpLabel.Text = string.format("HP: %d/%d", hp, maxHp)
-				data.hpLabel.TextColor3 = getHpColor(hp, maxHp)
-			else
-				data.hpLabel.Text = ""
-			end
+			local hp = math.max(0, math.floor(hum.Health))
+			local maxHp = math.max(1, math.floor(hum.MaxHealth))
+			data.hpLabel.Text = string.format("HP: %d/%d", hp, maxHp)
+			data.hpLabel.TextColor3 = getHpColor(hp, maxHp)
 		end
 	elseif data.billboard then
-		data.billboard:Destroy()
-		data.billboard = nil
-		data.nameLabel = nil
-		data.hpLabel = nil
-	end
-
-	visuals[plr] = data
-end
-
--- Auto cleanup hooks for players & respawns
-local function hookPlayerCleanup(plr)
-	plr.CharacterAdded:Connect(function(char)
-		clearVisuals(plr)
-		local hum = char:WaitForChild("Humanoid", 10)
-		if hum then
-			hum.Died:Connect(function()
-				clearVisuals(plr)
-			end)
-		end
-	end)
-end
-
-for _, plr in ipairs(Players:GetPlayers()) do
-	if plr ~= localPlayer then
-		hookPlayerCleanup(plr)
+		data.billboard.Enabled = false
 	end
 end
-
-Players.PlayerAdded:Connect(function(plr)
-	if plr ~= localPlayer then
-		hookPlayerCleanup(plr)
-	end
-end)
 
 Players.PlayerRemoving:Connect(clearVisuals)
-
 localPlayer.CharacterAdded:Connect(function()
 	currentSilentTarget = nil
 	cleanupAllVisuals()
 end)
 
--- Wall Check built into Silent Aim
+local rayParams = RaycastParams.new()
+rayParams.FilterType = Enum.RaycastFilterType.Exclude
+rayParams.IgnoreWater = true
+
 local function isVisible(targetChar, targetPart)
-	local origin = Camera.CFrame.Position
-	local direction = targetPart.Position - origin
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
+	local cam = workspace.CurrentCamera
+	if not cam then return false end
+	local origin = cam.CFrame.Position
+	local dir = targetPart.Position - origin
 
-	local ignoreList = {}
-	if localPlayer.Character then
-		table.insert(ignoreList, localPlayer.Character)
-	end
-	if Camera then
-		table.insert(ignoreList, Camera)
-	end
-	params.FilterDescendantsInstances = ignoreList
+	local ignore = {}
+	if localPlayer.Character then table.insert(ignore, localPlayer.Character) end
+	table.insert(ignore, cam)
+	rayParams.FilterDescendantsInstances = ignore
 
-	local result = workspace:Raycast(origin, direction, params)
-	if not result then
-		return true
-	end
-
+	local ok, result = pcall(function()
+		return workspace:Raycast(origin, dir, rayParams)
+	end)
+	if not ok then return false end
+	if not result then return true end
 	return result.Instance and result.Instance:IsDescendantOf(targetChar)
 end
 
 local function getSilentTarget()
+	local cam = workspace.CurrentCamera
 	local char = localPlayer.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart")
-	if not root then return nil end
+	if not cam or not root then return nil end
 
-	local screenCenter = Vector2.new(Camera.ViewportSize.X * 0.5, Camera.ViewportSize.Y * 0.5)
+	local center = Vector2.new(cam.ViewportSize.X * 0.5, cam.ViewportSize.Y * 0.5)
 	local bestPart = nil
 	local bestScore = math.huge
 
@@ -490,9 +439,9 @@ local function getSilentTarget()
 				local dist3D = (targetRoot.Position - root.Position).Magnitude
 				if dist3D <= maxAimDistance then
 					local part = head or targetRoot
-					local screenPos, onScreen = Camera:WorldToViewportPoint(part.Position)
+					local screenPos, onScreen = cam:WorldToViewportPoint(part.Position)
 					if onScreen and screenPos.Z > 0 then
-						local dist2D = (Vector2.new(screenPos.X, screenPos.Y) - screenCenter).Magnitude
+						local dist2D = (Vector2.new(screenPos.X, screenPos.Y) - center).Magnitude
 						if dist2D <= state.fovRadius and isVisible(targetChar, part) then
 							local score = dist2D + (dist3D * 0.25)
 							if score < bestScore then
@@ -509,25 +458,23 @@ local function getSilentTarget()
 	return bestPart
 end
 
--- Merged Wall Check + Bullet Hook + Silent Aim
+-- Safe namecall hook (no isVisible inside hook)
+local hooking = false
 pcall(function()
 	if not hookmetamethod then return end
 	local oldNamecall
 	oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
-		local method = getnamecallmethod()
-		if not isShuttingDown and state.silentAim and currentSilentTarget and self == workspace then
-			local targetChar = currentSilentTarget.Parent
-			if targetChar and isVisible(targetChar, currentSilentTarget) then
+		if not hooking and not isShuttingDown and state.silentAim and currentSilentTarget and self == workspace then
+			local method = getnamecallmethod()
+			if method == "Raycast" then
 				local args = { ... }
-				if method == "Raycast" and typeof(args[1]) == "Vector3" then
+				if typeof(args[1]) == "Vector3" and typeof(args[2]) == "Vector3" then
+					hooking = true
+					local targetPos = currentSilentTarget.Position
+					hooking = false
 					local origin = args[1]
-					local dist = typeof(args[2]) == "Vector3" and args[2].Magnitude or 300
-					args[2] = (currentSilentTarget.Position - origin).Unit * dist
-					return oldNamecall(self, table.unpack(args))
-				elseif (method == "FindPartOnRay" or method == "FindPartOnRayWithIgnoreList") and typeof(args[1]) == "Ray" then
-					local oldRay = args[1]
-					local dir = (currentSilentTarget.Position - oldRay.Origin).Unit * oldRay.Direction.Magnitude
-					args[1] = Ray.new(oldRay.Origin, dir)
+					local dist = args[2].Magnitude
+					args[2] = (targetPos - origin).Unit * dist
 					return oldNamecall(self, table.unpack(args))
 				end
 			end
@@ -539,46 +486,42 @@ end)
 local function applyAntiLag()
 	if antiLagApplied then return end
 	antiLagApplied = true
-
 	pcall(function()
 		Lighting.GlobalShadows = false
 		Lighting.FogEnd = 1e9
 		for _, v in ipairs(Lighting:GetChildren()) do
-			if v:IsA("PostEffect") then
-				v.Enabled = false
-			end
+			if v:IsA("PostEffect") then v.Enabled = false end
 		end
 	end)
-
-	for _, obj in ipairs(workspace:GetDescendants()) do
-		if obj:IsA("BasePart") then
-			obj.Material = Enum.Material.SmoothPlastic
-			obj.Reflectance = 0
-		elseif obj:IsA("Decal") or obj:IsA("Texture") then
-			obj.Transparency = 1
-		elseif obj:IsA("ParticleEmitter") or obj:IsA("Trail") then
-			obj.Enabled = false
-		end
-	end
 end
+
+local lastVisualTick = 0
+local lastAimTick = 0
 
 RunService.RenderStepped:Connect(function()
 	if isShuttingDown then return end
 
-	updateRainbowTitle()
+	local now = os.clock()
+	title.TextColor3 = Color3.fromHSV((now * 0.22) % 1, 0.95, 1)
 
 	if state.antiLag then
 		applyAntiLag()
 	end
 
-	for _, plr in ipairs(Players:GetPlayers()) do
-		if plr ~= localPlayer then
-			ensureVisuals(plr)
+	if now - lastVisualTick >= 0.12 then
+		lastVisualTick = now
+		for _, plr in ipairs(Players:GetPlayers()) do
+			if plr ~= localPlayer then
+				ensureVisuals(plr)
+			end
 		end
 	end
 
 	if state.silentAim then
-		currentSilentTarget = getSilentTarget()
+		if now - lastAimTick >= 0.05 then
+			lastAimTick = now
+			currentSilentTarget = getSilentTarget()
+		end
 	else
 		currentSilentTarget = nil
 	end
