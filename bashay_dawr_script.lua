@@ -1,4 +1,4 @@
--- bashay dawr script (Safe Lite + Auto Save + Rainbow Self Name + Dark Theme)
+-- bashay dawr script (Safe Lite + Auto Save + Rainbow UI + 250m Silent Aim + FOV + HP + Wall Check)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Lighting = game:GetService("Lighting")
@@ -7,20 +7,27 @@ local Camera = workspace.CurrentCamera
 
 local localPlayer = Players.LocalPlayer
 
+local fovPresets = { 75, 115, 160, 210 }
+
 local state = {
 	esp = false,
 	names = false,
 	silentAim = false,
+	wallCheck = true,
 	antiLag = false,
-	rainbowName = true,
+	fovRadius = 115,
 }
 
--- Safe-ish Tuning
-local maxAimDistance = 80
-local fovRadius = 110
+-- Fixed Silent Aim Range (250m)
+local maxAimDistance = 250
 local antiLagApplied = false
 local currentSilentTarget = nil
 local saveFile = "bashay_dawr_safe_config.json"
+
+local function clampFov(val)
+	if typeof(val) ~= "number" then return 115 end
+	return math.clamp(math.floor(val), 50, 260)
+end
 
 local function saveConfig()
 	if not writefile then return end
@@ -35,7 +42,9 @@ local function loadConfig()
 		local decoded = HttpService:JSONDecode(readfile(saveFile))
 		if typeof(decoded) == "table" then
 			for k, v in pairs(decoded) do
-				if state[k] ~= nil and typeof(v) == "boolean" then
+				if k == "fovRadius" and typeof(v) == "number" then
+					state.fovRadius = clampFov(v)
+				elseif state[k] ~= nil and typeof(v) == "boolean" then
 					state[k] = v
 				end
 			end
@@ -44,53 +53,13 @@ local function loadConfig()
 end
 
 loadConfig()
+state.fovRadius = clampFov(state.fovRadius)
 
--- Role Detection: "police", "thief", or "unknown"
-local function getRole(plr)
-	local team = plr.Team
-	if team then
-		local tName = string.lower(team.Name or "")
-		if string.find(tName, "police") or string.find(tName, "cop") or string.find(tName, "guard") or string.find(tName, "swat") or string.find(tName, "law") then
-			return "police"
-		end
-		if string.find(tName, "thief") or string.find(tName, "criminal") or string.find(tName, "rob") or string.find(tName, "bandit") or string.find(tName, "red") then
-			return "thief"
-		end
-
-		local color = team.TeamColor and team.TeamColor.Color
-		if color then
-			if color.B > color.R + 0.25 then
-				return "police"
-			elseif color.R > color.B + 0.25 then
-				return "thief"
-			end
-		end
-	end
-
-	local roleAttr = plr:GetAttribute("Role") or plr:GetAttribute("Team")
-	if typeof(roleAttr) == "string" then
-		local r = string.lower(roleAttr)
-		if string.find(r, "police") or string.find(r, "cop") then return "police" end
-		if string.find(r, "thief") or string.find(r, "crim") or string.find(r, "rob") then return "thief" end
-	end
-
-	return "unknown"
-end
-
-local function isTargetEnemy(plr)
-	local myRole = getRole(localPlayer)
-	local theirRole = getRole(plr)
-
-	if myRole == "police" and theirRole == "thief" then return true end
-	if myRole == "thief" and theirRole == "police" then return true end
-	if myRole ~= "unknown" and theirRole ~= "unknown" then
-		return myRole ~= theirRole
-	end
-
+local function isTeammate(plr)
 	if localPlayer.Team and plr.Team then
-		return plr.Team ~= localPlayer.Team
+		return plr.Team == localPlayer.Team
 	end
-	return true
+	return false
 end
 
 -- Clean previous GUI
@@ -104,29 +73,34 @@ gui.Name = "BashayDawrStealRun"
 gui.ResetOnSpawn = false
 gui.Parent = playerGui
 
--- Subtle FOV Ring
+-- Rainbow FOV Ring
 local fovRing = Instance.new("Frame")
 fovRing.Name = "SilentFovRing"
 fovRing.AnchorPoint = Vector2.new(0.5, 0.5)
 fovRing.Position = UDim2.new(0.5, 0, 0.5, 0)
-fovRing.Size = UDim2.new(0, fovRadius * 2, 0, fovRadius * 2)
+fovRing.Size = UDim2.new(0, state.fovRadius * 2, 0, state.fovRadius * 2)
 fovRing.BackgroundTransparency = 1
 fovRing.Visible = state.silentAim
 fovRing.Parent = gui
 
 Instance.new("UICorner", fovRing).CornerRadius = UDim.new(1, 0)
 local ringStroke = Instance.new("UIStroke", fovRing)
-ringStroke.Thickness = 1.1
-ringStroke.Transparency = 0.65
-ringStroke.Color = Color3.fromRGB(160, 160, 175)
+ringStroke.Thickness = 1.4
+ringStroke.Transparency = 0.35
+ringStroke.Color = Color3.fromRGB(255, 255, 255)
+
+local function applyFovSize()
+	state.fovRadius = clampFov(state.fovRadius)
+	fovRing.Size = UDim2.new(0, state.fovRadius * 2, 0, state.fovRadius * 2)
+end
 
 -- Mini Button
 local miniBtn = Instance.new("TextButton")
 miniBtn.Size = UDim2.new(0, 136, 0, 34)
 miniBtn.Position = UDim2.new(0, 12, 0.5, -17)
-miniBtn.BackgroundColor3 = Color3.fromRGB(14, 14, 18)
+miniBtn.BackgroundColor3 = Color3.fromRGB(18, 18, 26)
 miniBtn.Text = "bashay dawr"
-miniBtn.TextColor3 = Color3.fromRGB(240, 240, 245)
+miniBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 miniBtn.Font = Enum.Font.GothamBold
 miniBtn.TextSize = 12
 miniBtn.Active = true
@@ -135,14 +109,14 @@ miniBtn.Visible = false
 miniBtn.Parent = gui
 Instance.new("UICorner", miniBtn).CornerRadius = UDim.new(0, 8)
 local miniStroke = Instance.new("UIStroke", miniBtn)
-miniStroke.Thickness = 1.5
-miniStroke.Color = Color3.fromRGB(55, 55, 65)
+miniStroke.Thickness = 2
+miniStroke.Color = Color3.fromRGB(255, 255, 255)
 
--- Main Window (Dark / Black Theme)
+-- Main Window (Rainbow Theme)
 local main = Instance.new("Frame")
-main.Size = UDim2.new(0, 240, 0, 286)
-main.Position = UDim2.new(0.5, -120, 0.5, -143)
-main.BackgroundColor3 = Color3.fromRGB(8, 8, 10)
+main.Size = UDim2.new(0, 240, 0, 332)
+main.Position = UDim2.new(0.5, -120, 0.5, -166)
+main.BackgroundColor3 = Color3.fromRGB(14, 14, 22)
 main.BorderSizePixel = 0
 main.Active = true
 main.Draggable = true
@@ -150,12 +124,12 @@ main.Parent = gui
 Instance.new("UICorner", main).CornerRadius = UDim.new(0, 12)
 
 local mainStroke = Instance.new("UIStroke", main)
-mainStroke.Thickness = 2
-mainStroke.Color = Color3.fromRGB(45, 45, 55)
+mainStroke.Thickness = 2.4
+mainStroke.Color = Color3.fromRGB(255, 255, 255)
 
 local header = Instance.new("Frame")
 header.Size = UDim2.new(1, 0, 0, 42)
-header.BackgroundColor3 = Color3.fromRGB(16, 16, 20)
+header.BackgroundColor3 = Color3.fromRGB(22, 22, 34)
 header.BorderSizePixel = 0
 header.Parent = main
 Instance.new("UICorner", header).CornerRadius = UDim.new(0, 12)
@@ -164,8 +138,8 @@ local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -84, 1, 0)
 title.Position = UDim2.new(0, 12, 0, 0)
 title.BackgroundTransparency = 1
-title.Text = "bashay dawr • Black"
-title.TextColor3 = Color3.fromRGB(245, 245, 250)
+title.Text = "bashay dawr • Rainbow"
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
 title.Font = Enum.Font.GothamBold
 title.TextSize = 13
 title.TextXAlignment = Enum.TextXAlignment.Left
@@ -174,9 +148,9 @@ title.Parent = header
 local hideBtn = Instance.new("TextButton")
 hideBtn.Size = UDim2.new(0, 30, 0, 26)
 hideBtn.Position = UDim2.new(1, -68, 0.5, -13)
-hideBtn.BackgroundColor3 = Color3.fromRGB(28, 28, 34)
+hideBtn.BackgroundColor3 = Color3.fromRGB(34, 34, 48)
 hideBtn.Text = "-"
-hideBtn.TextColor3 = Color3.fromRGB(230, 230, 235)
+hideBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 hideBtn.Font = Enum.Font.GothamBold
 hideBtn.TextSize = 16
 hideBtn.Parent = header
@@ -185,7 +159,7 @@ Instance.new("UICorner", hideBtn).CornerRadius = UDim.new(0, 6)
 local closeBtn = Instance.new("TextButton")
 closeBtn.Size = UDim2.new(0, 30, 0, 26)
 closeBtn.Position = UDim2.new(1, -34, 0.5, -13)
-closeBtn.BackgroundColor3 = Color3.fromRGB(120, 20, 30)
+closeBtn.BackgroundColor3 = Color3.fromRGB(160, 30, 50)
 closeBtn.Text = "X"
 closeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 closeBtn.Font = Enum.Font.GothamBold
@@ -202,6 +176,8 @@ list.Parent = main
 local layout = Instance.new("UIListLayout", list)
 layout.Padding = UDim.new(0, 7)
 
+local toggleStrokes = {}
+
 local function makeToggle(key, labelText, onToggle)
 	local btn = Instance.new("TextButton")
 	btn.Size = UDim2.new(1, 0, 0, 36)
@@ -210,20 +186,21 @@ local function makeToggle(key, labelText, onToggle)
 	btn.Parent = list
 	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
 	local stroke = Instance.new("UIStroke", btn)
-	stroke.Thickness = 1
-	stroke.Color = Color3.fromRGB(38, 38, 46)
+	stroke.Thickness = 1.4
+	stroke.Color = Color3.fromRGB(255, 255, 255)
+	table.insert(toggleStrokes, { key = key, stroke = stroke })
 
 	local function refresh()
 		if state[key] then
 			btn.Text = labelText .. ": ON"
-			btn.BackgroundColor3 = Color3.fromRGB(26, 28, 34)
+			btn.BackgroundColor3 = Color3.fromRGB(28, 36, 48)
 			btn.TextColor3 = Color3.fromRGB(255, 255, 255)
-			stroke.Color = Color3.fromRGB(110, 110, 130)
+			stroke.Transparency = 0.1
 		else
 			btn.Text = labelText .. ": OFF"
-			btn.BackgroundColor3 = Color3.fromRGB(12, 12, 15)
-			btn.TextColor3 = Color3.fromRGB(150, 150, 160)
-			stroke.Color = Color3.fromRGB(34, 34, 40)
+			btn.BackgroundColor3 = Color3.fromRGB(18, 18, 26)
+			btn.TextColor3 = Color3.fromRGB(175, 175, 190)
+			stroke.Transparency = 0.65
 		end
 	end
 
@@ -237,14 +214,47 @@ local function makeToggle(key, labelText, onToggle)
 	end)
 end
 
-makeToggle("esp", "شوێنی نەفەر (ESP)")
-makeToggle("names", "ناوی نەفەر (Name)")
-makeToggle("rainbowName", "ناوی خۆم (Rainbow)")
-makeToggle("silentAim", "سایلەنت ئەیم (Silent)", function(enabled)
+makeToggle("esp", "ESP")
+makeToggle("names", "ناوی نەفەر + HP")
+makeToggle("silentAim", "سایلەنت ئەیم (250m)", function(enabled)
 	fovRing.Visible = enabled
 	if not enabled then currentSilentTarget = nil end
 end)
+makeToggle("wallCheck", "پشکنینی دیوار (Wall)")
 makeToggle("antiLag", "لاگ کەمکردنەوە (FPS)")
+
+-- FOV Cycle Button
+local fovBtn = Instance.new("TextButton")
+fovBtn.Size = UDim2.new(1, 0, 0, 36)
+fovBtn.BackgroundColor3 = Color3.fromRGB(22, 24, 34)
+fovBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+fovBtn.Font = Enum.Font.GothamBold
+fovBtn.TextSize = 12
+fovBtn.Parent = list
+Instance.new("UICorner", fovBtn).CornerRadius = UDim.new(0, 8)
+local fovStroke = Instance.new("UIStroke", fovBtn)
+fovStroke.Thickness = 1.4
+fovStroke.Transparency = 0.35
+fovStroke.Color = Color3.fromRGB(255, 255, 255)
+
+local function refreshFovBtn()
+	fovBtn.Text = string.format("قەبارەی FOV: %d", state.fovRadius)
+end
+refreshFovBtn()
+
+fovBtn.MouseButton1Click:Connect(function()
+	local nextIdx = 1
+	for i, preset in ipairs(fovPresets) do
+		if preset == state.fovRadius then
+			nextIdx = (i % #fovPresets) + 1
+			break
+		end
+	end
+	state.fovRadius = fovPresets[nextIdx]
+	applyFovSize()
+	refreshFovBtn()
+	saveConfig()
+end)
 
 hideBtn.MouseButton1Click:Connect(function()
 	main.Visible = false
@@ -262,47 +272,26 @@ closeBtn.MouseButton1Click:Connect(function()
 	gui:Destroy()
 end)
 
--- Self Rainbow Name Tag
-local selfBillboard, selfLabel
-local function ensureSelfRainbowTag()
-	local char = localPlayer.Character
-	local head = char and char:FindFirstChild("Head")
-	if not state.rainbowName or not head then
-		if selfBillboard then
-			selfBillboard:Destroy()
-			selfBillboard = nil
-			selfLabel = nil
+-- Rainbow Theme Updater
+local function updateRainbowUI()
+	local t = os.clock() * 0.22
+	local c1 = Color3.fromHSV(t % 1, 0.9, 1)
+	local c2 = Color3.fromHSV((t + 0.18) % 1, 0.9, 1)
+	local c3 = Color3.fromHSV((t + 0.36) % 1, 0.9, 1)
+
+	mainStroke.Color = c1
+	miniStroke.Color = c1
+	ringStroke.Color = c2
+	fovStroke.Color = c3
+	title.TextColor3 = c3
+	miniBtn.TextColor3 = c2
+
+	for _, item in ipairs(toggleStrokes) do
+		if state[item.key] then
+			item.stroke.Color = c1
+		else
+			item.stroke.Color = c2
 		end
-		return
-	end
-
-	if not selfBillboard or selfBillboard.Adornee ~= head then
-		if selfBillboard then selfBillboard:Destroy() end
-		local bb = Instance.new("BillboardGui")
-		bb.Name = "BashaySelfRainbow"
-		bb.Size = UDim2.new(0, 170, 0, 34)
-		bb.StudsOffset = Vector3.new(0, 2.8, 0)
-		bb.AlwaysOnTop = true
-		bb.Adornee = head
-		bb.Parent = gui
-
-		local lbl = Instance.new("TextLabel")
-		lbl.Size = UDim2.new(1, 0, 1, 0)
-		lbl.BackgroundTransparency = 1
-		lbl.TextStrokeTransparency = 0.15
-		lbl.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
-		lbl.Font = Enum.Font.GothamBold
-		lbl.TextSize = 14
-		lbl.Text = localPlayer.DisplayName
-		lbl.Parent = bb
-
-		selfBillboard = bb
-		selfLabel = lbl
-	end
-
-	if selfLabel then
-		local hue = (os.clock() * 0.25) % 1
-		selfLabel.TextColor3 = Color3.fromHSV(hue, 1, 1)
 	end
 end
 
@@ -318,18 +307,21 @@ local function clearVisuals(plr)
 	end
 end
 
-local function getRoleColor(plr)
-	local role = getRole(plr)
-	if role == "thief" then
-		return Color3.fromRGB(255, 55, 65), Color3.fromRGB(255, 195, 195), "دز"
-	elseif role == "police" then
-		return Color3.fromRGB(55, 145, 255), Color3.fromRGB(190, 225, 255), "پۆلیس"
+local function getTeamColor(plr)
+	if isTeammate(plr) then
+		return Color3.fromRGB(55, 145, 255), Color3.fromRGB(190, 225, 255)
 	end
+	return Color3.fromRGB(255, 55, 65), Color3.fromRGB(255, 195, 195)
+end
 
-	if localPlayer.Team and plr.Team and plr.Team == localPlayer.Team then
-		return Color3.fromRGB(55, 145, 255), Color3.fromRGB(190, 225, 255), "تیم"
+local function getHpColor(hp, maxHp)
+	local ratio = maxHp > 0 and math.clamp(hp / maxHp, 0, 1) or 0
+	if ratio > 0.6 then
+		return Color3.fromRGB(110, 255, 140)
+	elseif ratio > 0.3 then
+		return Color3.fromRGB(255, 215, 90)
 	end
-	return Color3.fromRGB(255, 55, 65), Color3.fromRGB(255, 195, 195), "نەفەر"
+	return Color3.fromRGB(255, 80, 90)
 end
 
 local function ensureVisuals(plr)
@@ -337,10 +329,11 @@ local function ensureVisuals(plr)
 	local char = plr.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart")
 	local head = char and char:FindFirstChild("Head")
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	if not char or not root then return end
 
 	local data = visuals[plr] or {}
-	local espColor, textColor, tag = getRoleColor(plr)
+	local espColor, textColor = getTeamColor(plr)
 
 	if state.esp then
 		if not data.highlight or data.highlight.Parent ~= char then
@@ -365,22 +358,34 @@ local function ensureVisuals(plr)
 			if data.billboard then data.billboard:Destroy() end
 			local bb = Instance.new("BillboardGui")
 			bb.Name = "BashayNameTag"
-			bb.Size = UDim2.new(0, 165, 0, 36)
-			bb.StudsOffset = Vector3.new(0, 2.7, 0)
+			bb.Size = UDim2.new(0, 195, 0, 44)
+			bb.StudsOffset = Vector3.new(0, 2.8, 0)
 			bb.AlwaysOnTop = true
 			bb.Adornee = head
 			bb.Parent = gui
 
-			local lbl = Instance.new("TextLabel")
-			lbl.Size = UDim2.new(1, 0, 1, 0)
-			lbl.BackgroundTransparency = 1
-			lbl.TextStrokeTransparency = 0.2
-			lbl.Font = Enum.Font.GothamBold
-			lbl.TextSize = 13
-			lbl.Parent = bb
+			local nameLbl = Instance.new("TextLabel")
+			nameLbl.Name = "NameLabel"
+			nameLbl.Size = UDim2.new(1, 0, 0.55, 0)
+			nameLbl.BackgroundTransparency = 1
+			nameLbl.TextStrokeTransparency = 0.2
+			nameLbl.Font = Enum.Font.GothamBold
+			nameLbl.TextSize = 13
+			nameLbl.Parent = bb
+
+			local hpLbl = Instance.new("TextLabel")
+			hpLbl.Name = "HpLabel"
+			hpLbl.Size = UDim2.new(1, 0, 0.45, 0)
+			hpLbl.Position = UDim2.new(0, 0, 0.55, 0)
+			hpLbl.BackgroundTransparency = 1
+			hpLbl.TextStrokeTransparency = 0.25
+			hpLbl.Font = Enum.Font.GothamBold
+			hpLbl.TextSize = 11
+			hpLbl.Parent = bb
 
 			data.billboard = bb
-			data.label = lbl
+			data.nameLabel = nameLbl
+			data.hpLabel = hpLbl
 		end
 
 		local myRoot = localPlayer.Character and localPlayer.Character:FindFirstChild("HumanoidRootPart")
@@ -388,20 +393,59 @@ local function ensureVisuals(plr)
 		if myRoot then
 			distText = string.format(" [%dm]", math.floor((root.Position - myRoot.Position).Magnitude))
 		end
-		if data.label then
-			data.label.Text = string.format("[%s] %s%s", tag, plr.DisplayName, distText)
-			data.label.TextColor3 = textColor
+
+		if data.nameLabel then
+			data.nameLabel.Text = plr.DisplayName .. distText
+			data.nameLabel.TextColor3 = textColor
+		end
+
+		if data.hpLabel then
+			if hum then
+				local hp = math.max(0, math.floor(hum.Health))
+				local maxHp = math.max(1, math.floor(hum.MaxHealth))
+				data.hpLabel.Text = string.format("HP: %d/%d", hp, maxHp)
+				data.hpLabel.TextColor3 = getHpColor(hp, maxHp)
+			else
+				data.hpLabel.Text = ""
+			end
 		end
 	elseif data.billboard then
 		data.billboard:Destroy()
 		data.billboard = nil
-		data.label = nil
+		data.nameLabel = nil
+		data.hpLabel = nil
 	end
 
 	visuals[plr] = data
 end
 
 Players.PlayerRemoving:Connect(clearVisuals)
+
+-- Wall Check (Visibility from Camera to Target Part)
+local function isVisible(targetChar, targetPart)
+	if not state.wallCheck then return true end
+
+	local origin = Camera.CFrame.Position
+	local direction = targetPart.Position - origin
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+
+	local ignoreList = {}
+	if localPlayer.Character then
+		table.insert(ignoreList, localPlayer.Character)
+	end
+	if Camera then
+		table.insert(ignoreList, Camera)
+	end
+	params.FilterDescendantsInstances = ignoreList
+
+	local result = workspace:Raycast(origin, direction, params)
+	if not result then
+		return true
+	end
+
+	return result.Instance and result.Instance:IsDescendantOf(targetChar)
+end
 
 local function getSilentTarget()
 	local char = localPlayer.Character
@@ -413,10 +457,11 @@ local function getSilentTarget()
 	local bestScore = math.huge
 
 	for _, plr in ipairs(Players:GetPlayers()) do
-		if plr ~= localPlayer and isTargetEnemy(plr) and plr.Character then
-			local targetRoot = plr.Character:FindFirstChild("HumanoidRootPart")
-			local hum = plr.Character:FindFirstChildOfClass("Humanoid")
-			local head = plr.Character:FindFirstChild("Head")
+		if plr ~= localPlayer and not isTeammate(plr) and plr.Character then
+			local targetChar = plr.Character
+			local targetRoot = targetChar:FindFirstChild("HumanoidRootPart")
+			local hum = targetChar:FindFirstChildOfClass("Humanoid")
+			local head = targetChar:FindFirstChild("Head")
 
 			if targetRoot and hum and hum.Health > 0 then
 				local dist3D = (targetRoot.Position - root.Position).Magnitude
@@ -425,7 +470,7 @@ local function getSilentTarget()
 					local screenPos, onScreen = Camera:WorldToViewportPoint(part.Position)
 					if onScreen and screenPos.Z > 0 then
 						local dist2D = (Vector2.new(screenPos.X, screenPos.Y) - screenCenter).Magnitude
-						if dist2D <= fovRadius then
+						if dist2D <= state.fovRadius and isVisible(targetChar, part) then
 							local score = dist2D + (dist3D * 0.25)
 							if score < bestScore then
 								bestScore = score
@@ -488,11 +533,11 @@ local function applyAntiLag()
 end
 
 RunService.RenderStepped:Connect(function()
+	updateRainbowUI()
+
 	if state.antiLag then
 		applyAntiLag()
 	end
-
-	ensureSelfRainbowTag()
 
 	for _, plr in ipairs(Players:GetPlayers()) do
 		if plr ~= localPlayer then
